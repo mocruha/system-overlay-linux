@@ -1,0 +1,85 @@
+#!/bin/sh
+set -eu
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+if [ -x "$HOME/.local/bin/sysoverlay" ]; then
+    BIN="$HOME/.local/bin/sysoverlay"
+elif command -v sysoverlay >/dev/null 2>&1; then
+    BIN="$(command -v sysoverlay)"
+elif [ -x "$SCRIPT_DIR/../target/release/sysoverlay" ]; then
+    BIN="$SCRIPT_DIR/../target/release/sysoverlay"
+else
+    echo "ovlay: binario 'sysoverlay' nao encontrado (instale em ~/.local/bin ou compile com cargo build --release)" >&2
+    exit 1
+fi
+
+is_running() {
+    pgrep -x sysoverlay >/dev/null 2>&1
+}
+
+start_detached() {
+    if is_running; then
+        "$BIN" show
+        return 0
+    fi
+    setsid "$BIN" "$@" >/dev/null 2>&1 </dev/null &
+}
+
+cmd="${1:-toggle}"
+if [ "$#" -gt 0 ]; then
+    shift
+fi
+
+case "$cmd" in
+    start|on|-d|--detach)
+        start_detached "$@"
+        ;;
+    stop|off|quit)
+        if is_running; then
+            "$BIN" quit
+        fi
+        ;;
+    toggle)
+        if is_running; then
+            "$BIN" toggle
+        else
+            start_detached "$@"
+        fi
+        ;;
+    show)
+        if is_running; then
+            "$BIN" show
+        else
+            start_detached "$@"
+        fi
+        ;;
+    hide)
+        if is_running; then
+            "$BIN" hide
+        fi
+        ;;
+    status)
+        if is_running; then
+            echo "ovlay: rodando"
+        else
+            echo "ovlay: parado"
+        fi
+        ;;
+    -h|--help|help)
+        cat <<EOF
+Uso: ovlay <comando> [opcoes do sysoverlay]
+
+Comandos:
+  start, on, -d   Inicia em background (detach do terminal) ou exibe se ja estiver ativo
+  stop, off       Desativa e encerra o processo
+  toggle          Alterna visibilidade (inicia em background se estiver parado)
+  show            Exibe o overlay
+  hide            Oculta o overlay (mantem processo parado em 0% CPU)
+  status          Mostra se esta rodando
+EOF
+        ;;
+    *)
+        echo "ovlay: comando desconhecido '$cmd' (use: start, stop, toggle, show, hide, status)" >&2
+        exit 2
+        ;;
+esac
