@@ -1,0 +1,17 @@
+[package]
+name = "sysoverlay"
+version = "0.1.0"
+edition = "2021"
+description = "Ultra-lightweight Wayland system overlay for hardware bottleneck monitoring"
+
+[dependencies]
+wayland-client = "0.31"
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+libc = "0.2"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
